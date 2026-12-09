@@ -3376,7 +3376,7 @@ h2 {
   $$("[data-avito-link]").forEach(a => { a.href = CONFIG.avito; });
   $("#year").textContent = new Date().getFullYear();
 
-  fetch("content.json", { cache: "no-cache" })
+  fetch("content.json", { cache: "no-store" })
     .then(r => (r.ok ? r.json() : Promise.reject()))
     .then(content => {
       $$("[data-content]").forEach(el => {
@@ -3690,26 +3690,38 @@ h2 {
     }
   }
 
-  fetch("works.json", { cache: "no-cache" })
+  fetch("works.json", { cache: "no-store" })
     .then(r => (r.ok ? r.json() : Promise.reject()))
     .then(data => {
-      const items = (data.items || []).filter(item => item && !item.hidden && /^thumbs\/[a-z]+\/[a-z0-9_-]+\.jpg$/i.test(item.thumb));
-      if (items.length) {
-        const featured = ["vannaya-001", "vannaya-004", "montazh-001", "mebel-020", "mebel-019", "mebel-015", "montazh-005", "mebel-008", "vannaya-003"];
-        items.sort((a, b) => {
-          const coverDiff = Number(!!b.cover) - Number(!!a.cover);
-          if (coverDiff !== 0) return coverDiff;
-          const ai = featured.findIndex(k => a.file.includes(k));
-          const bi = featured.findIndex(k => b.file.includes(k));
-          if (ai !== -1 && bi !== -1) return ai - bi;
-          if (ai !== -1) return -1;
-          if (bi !== -1) return 1;
-          return 0;
-        });
-        allWorks = items;
-        updateFilterCounts();
-        renderWorks(false);
+      const items = (data.items || []).filter(item =>
+        item && !item.hidden &&
+        /^works\/[a-z0-9_-]+\/[a-z0-9_-]+\.jpg$/i.test(item.file || "") &&
+        /^thumbs\/[a-z0-9_-]+\/[a-z0-9_-]+\.jpg$/i.test(item.thumb || "")
+      );
+      allWorks = items;
+      // Если в админке назначена обложка категории, обновляем превью соответствующей зоны на карте квартиры
+      const coverByCat = {};
+      for (const it of items) {
+        if (it.cover && !coverByCat[it.cat]) coverByCat[it.cat] = it;
       }
+      if (coverByCat.vannaya) {
+        ROOM_ZONES.bath.photo = coverByCat.vannaya.file;
+        ROOM_ZONES.bath.photoTitle = coverByCat.vannaya.title || ROOM_ZONES.bath.photoTitle;
+        ROOM_ZONES.bath.photoNote = formatWorkNote(coverByCat.vannaya.note) || ROOM_ZONES.bath.photoNote;
+      }
+      if (coverByCat.mebel) {
+        ROOM_ZONES.wardrobe.photo = coverByCat.mebel.file;
+        ROOM_ZONES.wardrobe.photoTitle = coverByCat.mebel.title || ROOM_ZONES.wardrobe.photoTitle;
+        ROOM_ZONES.wardrobe.photoNote = formatWorkNote(coverByCat.mebel.note) || ROOM_ZONES.wardrobe.photoNote;
+      }
+      if (coverByCat.montazh) {
+        ROOM_ZONES.light.photo = coverByCat.montazh.file;
+        ROOM_ZONES.light.photoTitle = coverByCat.montazh.title || ROOM_ZONES.light.photoTitle;
+        ROOM_ZONES.light.photoNote = formatWorkNote(coverByCat.montazh.note) || ROOM_ZONES.light.photoNote;
+      }
+      renderZoneCard(activeZoneKey);
+      updateFilterCounts();
+      renderWorks(false);
     })
     .catch(() => {});
 
